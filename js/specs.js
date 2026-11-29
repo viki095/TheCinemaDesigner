@@ -1,3 +1,5 @@
+import { evaluateRP22 } from "./rp22.js";
+
 // Specs engine — turns the room model + brief into a checked design.
 // Units: millimetres. Plan coords: x = 0 left wall (facing screen) -> W right wall,
 // y = 0 screen (front) wall -> L rear wall, z = 0 finished floor.
@@ -80,10 +82,15 @@ export function placeSpeakers(room, scr) {
   const L = parseLayout(room.audioLayout);
   const m = mlp(room);
   const maxEar = Math.max(...room.seating.rows.map(r => r.riser)) + room.seating.earHeight;
-  const surZ = Math.min(maxEar + 600, room.height - 350);
+  // CEDIA RP22 §5.6.3: raise the surround plane ~300 mm above the listening plane for head clearance
+  const surZ = Math.min(maxEar + 300, room.height - 350);
   const lcrZ = scr.z0 + scr.height * 0.45;
   const out = [];
-  const lrX = clamp(m.y * Math.tan(26 * Math.PI / 180), 0, room.width / 2 - 250);
+  // Front L/R: RP22 §5.5.1 — match the screen's visual angle (acoustic centres just inside the screen edges,
+  // behind an acoustically transparent screen). Alternative: Dolby nominal ±26°.
+  const lrX = room.frontLR === "dolby"
+    ? clamp(m.y * Math.tan(26 * Math.PI / 180), 0, room.width / 2 - 250)
+    : clamp(scr.width / 2 - 150, 300, room.width / 2 - 250);
   out.push({ id: "C", name: "Centre", kind: "bed", wall: "front", x: room.width / 2, y: 0, z: lcrZ });
   out.push({ id: "L", name: "Front left", kind: "bed", wall: "front", x: m.x - lrX, y: 0, z: lcrZ });
   out.push({ id: "R", name: "Front right", kind: "bed", wall: "front", x: m.x + lrX, y: 0, z: lcrZ });
@@ -97,11 +104,20 @@ export function placeSpeakers(room, scr) {
     const p = rayToWall(room, m, az);
     out.push({ id, name: names[id], kind: "bed", wall: p.wall, x: p.x, y: p.y, z: surZ });
   }
+  // RP22 §5.7: wides at the median angle — the physical midpoint between front L/R and the first side surround.
+  for (const [w, f, s] of [["Lw", "L", "Ls"], ["Rw", "R", "Rs"]]) {
+    const W = out.find(o => o.id === w), F = out.find(o => o.id === f), S = out.find(o => o.id === s);
+    if (!W || !F || !S || room.frontLR === "dolby") continue;
+    const az = Math.atan2((F.x + S.x) / 2 - m.x, m.y - (F.y + S.y) / 2) * 180 / Math.PI;
+    Object.assign(W, rayToWall(room, m, az), { z: lcrZ });
+  }
   // Height speakers, in line with front L/R
   const dz = room.height - m.z;
   const off = dz / Math.tan(45 * Math.PI / 180);
-  const hy = { front: clamp(m.y - off, 300, room.length - 300), middle: m.y,
-    rear: clamp(m.y + off, 300, room.length - 300) };
+  // RP22 §5.8.1: upper front at/forward of the front of the listening area, upper back behind its rear.
+  const rowY = room.seating.rows.map(r => r.distance);
+  const hy = { front: clamp(Math.min(m.y - off, Math.min(...rowY) - 200), 300, room.length - 300), middle: m.y,
+    rear: clamp(Math.max(m.y + off, Math.max(...rowY) + 200), 300, room.length - 300) };
   const hx = [m.x - lrX * 0.9, m.x + lrX * 0.9];
   const sets = L.heights >= 6 ? ["front", "middle", "rear"] : L.heights >= 4 ? ["front", "rear"]
     : L.heights >= 2 ? ["middle"] : [];
@@ -174,8 +190,17 @@ export function runSpecs(room) {
     s.elevation = el;
     if (s.id.endsWith("L")) add("Dolby", `Top ${s.pos} elevation`, `${el.toFixed(0)}°`, `${a}–${b}°`, el >= a && el <= b ? "PASS" : "WARN");
   }
-  add("CEDIA RP22", "Seat-by-seat SPL, bass & coverage", "Pending", "Load RP22 targets + speaker datasheets", "INFO");
-  add("Acoustics", "Room modes & treatment plan", "Pending", "Acoustics module (roadmap)", "INFO");
+  // CEDIA/CTA-RP22 — Performance Level prediction
+  const rp22 = evaluateRP22({ speakers: spk, screen: scr, mlp: m }, room, room.rp22 || {});
+  add("CEDIA RP22", "Predicted Performance Level (room)", rp22.level ? `Level ${rp22.level}` : "Below Level 1",
+    `Level ${rp22.target} · limited by #${rp22.limiting.join(", #")}`, rp22.level >= rp22.target ? "PASS" : rp22.level ? "WARN" : "FAIL");
+  for (const p of rp22.params) {
+    if (p.na) continue;
+    const t = p.dir === "bool" ? `L${rp22.target}: ${p.allowed[rp22.target - 1] ? "allowed" : "not allowed"}`
+      : `L${rp22.target}: ${p.dir === "min" ? "≥" : "≤"} ${(p.dir === "min" ? p.min : p.max)[rp22.target - 1] ?? "n/a"} ${p.unit}`;
+    add("CEDIA RP22", `#${p.n} ${p.name}`, p.level === null ? `Pending — ${p.needs || "data"}` : `${p.display} → L${p.level}`, `${t} (${p.ref})`, p.status);
+  }
+  for (const g of rp22.guide) add(g.ref.startsWith("§7") || g.ref.startsWith("§9") || g.ref.startsWith("§4") ? "Acoustics (RP22)" : "CEDIA RP22", g.name, g.value, `${g.target} (${g.ref})`, g.status);
 
   // Site: walls, openings, chasing
   for (const s of spk) {
@@ -198,5 +223,5 @@ export function runSpecs(room) {
       action: s.kind === "sub" ? "Floor / skirting conduit" : ok ? "Vertical chase to false ceiling" : "DO NOT CHASE — surface raceway or furring" });
     if (!ok && s.kind !== "sub") warnings.push(`${s.name} is on the ${s.wall} wall, which is ${room.walls[s.wall].material.toUpperCase()}. Do not chase; use a surface raceway or build out the panel wall.`);
   }
-  return { room, screen: scr, projector: proj, speakers: spk, mlp: m, checks, warnings, chasing };
+  return { room, screen: scr, projector: proj, speakers: spk, mlp: m, checks, warnings, chasing, rp22 };
 }

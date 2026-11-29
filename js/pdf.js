@@ -4,7 +4,7 @@ import { summary, checksRows, chasingRows, deviceRows } from "./report.js";
 
 const f0 = v => Math.round(v).toLocaleString("en-IN");
 // jsPDF core fonts are WinAnsi — swap the few symbols they can't print.
-const pdfText = s => String(s).replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/[^\x20-\x7E°×–²·]/g, "");
+const pdfText = s => String(s).replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/→/g, "->").replace(/[^\x20-\x7E°×–²·§±]/g, "");
 
 async function placeSvg(doc, svgString, x, y, w, h) {
   const holder = document.createElement("div");

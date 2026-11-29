@@ -28,6 +28,11 @@ export function defaultProject() {
     screen: { aspect: 2.35, standard: "THX", bottomHeight: 600, maxWidth: 0 },
     projector: { model: "Projector", throwMin: 1.4, throwMax: 2.8 },
     audioLayout: "7.2.4",
+    rp22: {
+      targetLevel: 2, frontLR: "screen", upfiring: false, ncb: 22,
+      screenSens: 92, screenPower: 400, otherSens: 90, otherPower: 200,
+      subMaxSpl: 120, roomGain: 6, bassManaged: true, bassExtension: 20,
+    },
     catalogues: {
       upholstery: { name: "Acoustic fabric – Charcoal", color: "#3b3f46" },
       recliner: { name: "Recliner – Leather, Tan", color: "#8a5a3c" },
@@ -51,5 +56,7 @@ export function toRoom(p) {
     screen: { ...p.screen, aspect: +p.screen.aspect, bottomHeight: +p.screen.bottomHeight, maxWidth: +p.screen.maxWidth || 0 },
     projector: { ...p.projector, throwMin: +p.projector.throwMin, throwMax: +p.projector.throwMax },
     audioLayout: p.audioLayout,
+    frontLR: p.rp22?.frontLR || "screen",
+    rp22: { ...defaultProject().rp22, ...(p.rp22 || {}) },
   };
 }

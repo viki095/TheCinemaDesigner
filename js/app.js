@@ -6,11 +6,14 @@ import { toSVG, toDXF } from "./render.js";
 import { buildSLD } from "./sld.js";
 import { deviceRows, chasingRows, checksRows, toCSV, summary } from "./report.js";
 import { makePDF } from "./pdf.js";
+import { LIBRARY } from "./standards.js";
+import { LEVELS } from "./rules/rp22.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const STORE = "thecinemadesigner.project.v1";
-let project = load() || defaultProject();
+let project = withDefaults(load()) || defaultProject();
+function withDefaults(p) { if (!p) return null; const d = defaultProject(); return { ...d, ...p, rp22: { ...d.rp22, ...(p.rp22 || {}) } }; }
 let design, sheet, cadSvg, sldSvg, pdfBlob, viewer = null;
 
 function load() { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } }
@@ -100,6 +103,17 @@ function renderForm() {
   <details open><summary>Audio <small>Dolby layout</small></summary><div class="grid">
     ${f("audioLayout", "Speaker layout", "select", { options: LAYOUTS, full: 1 })}
   </div></details>
+  <details open><summary>CEDIA RP22 <small>performance level</small></summary><div class="grid">
+    ${f("rp22.targetLevel", "Target level", "select", { options: [1, 2, 3, 4] })}${f("rp22.frontLR", "Front L/R placement", "select", { options: ["screen", "dolby"] })}
+    <p class="hint full">Level ${+P.rp22.targetLevel}: ${LEVELS[+P.rp22.targetLevel] || ""}. "screen" = L/R at the screen edges (RP22 §5.5.1); "dolby" = ±26°.</p>
+    ${f("rp22.screenSens", "Screen spk sensitivity (dB @1 m, 2.83 V)", "number", { step: 0.5 })}${f("rp22.screenPower", "Screen spk peak power (W)")}
+    ${f("rp22.otherSens", "Surround/height sensitivity (dB)", "number", { step: 0.5 })}${f("rp22.otherPower", "Surround/height peak power (W)")}
+    ${f("rp22.subMaxSpl", "Subwoofer max SPL (dB @1 m, each)", "number", { step: 0.5 })}${f("rp22.roomGain", "Room / boundary gain (dB)", "number", { step: 1 })}
+    ${f("rp22.bassExtension", "In-room bass −3 dB (Hz)", "number", { step: 1 })}${f("rp22.ncb", "Noise floor target (NCB)", "number", { step: 1 })}
+    ${f("rp22.bassManaged", "Subs also carry bass management (+4 dB)", "check", { full: 1 })}
+    ${f("rp22.upfiring", "Upfiring / elevation modules instead of ceiling speakers", "check", { full: 1 })}
+    <p class="hint full">Values from speaker datasheets (CTA-2034 / AES75 where available). SPL is predicted with inverse-square loss from each speaker to the RSP.</p>
+  </div></details>
   <details><summary>Catalogues <small>brief</small></summary><div class="grid">
     ${f("catalogues.recliner.name", "Recliner (catalogue)", "text", { full: 1 })}
     ${f("seating.seatWidth", "Recliner width")}${f("seating.seatDepth", "Depth fully reclined")}
@@ -157,6 +171,8 @@ function update() {
     renderReports();
     const s = summary(design);
     $("#chips").innerHTML = `<span class="chip pass">${s.pass} pass</span>${s.warn ? `<span class="chip warn">${s.warn} warn</span>` : ""}${s.fail ? `<span class="chip fail">${s.fail} fail</span>` : ""}`;
+    $("#chips").innerHTML += `<span class="chip ${design.rp22.level >= design.rp22.target ? "pass" : design.rp22.level ? "warn" : "fail"}">RP22 L${design.rp22.level}</span>`;
+    renderStandards();
     if (viewer) viewer.build(design, project);
     pdfBlob = null; $("#dlPDF").disabled = true;
     persist(); err.style.display = "none";
@@ -204,7 +220,38 @@ function renderReports() {
     ${w.length ? `<h3>Site warnings</h3><ul class="warns">${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <h3>Chasing schedule</h3>${table(chasingRows(design))}
     <h3>Device & finishes list (D-Tools import)</h3>${table(deviceRows(design, project))}
-    <p class="hint">Dolby angle ranges are built in from published guidance; verify against the current Dolby installation guidelines. CEDIA RP22 seat-by-seat checks switch on once the RP22 targets and speaker datasheets are loaded.</p>`;
+    <p class="hint">Dolby angle ranges are built in from published guidance; verify against the current Dolby installation guidelines. CEDIA RP22 checks use the datasheet values in the CEDIA RP22 section; see the Standards tab for the full scorecard.</p>`;
+}
+
+function rp22Rows() {
+  const r = design.rp22;
+  const v = (p, k) => { const a = p.dir === "bool" ? p.allowed.map(x => (x ? "Yes" : "No")) : (p[k] || p.min || p.max); return a.map(x => (x === null ? "N/A" : x)); };
+  const rows = [["#", "Parameter", "Unit", "Target", "Level 1", "Level 2", "Level 3", "Level 4", "This design", "Level", "Worst seat", "Ref"]];
+  for (const p of r.params) {
+    const lim = v(p, p.dir === "min" ? "min" : "max");
+    rows.push([p.n, p.name, p.unit, p.dir === "bool" ? "-" : p.dir === "min" ? "Min" : "Max", ...lim,
+      p.na ? "Not used" : p.display, p.level === null ? (p.na ? "-" : "Pending") : `L${p.level}`, p.worst || "", p.ref]);
+  }
+  return rows;
+}
+function renderStandards() {
+  const r = design.rp22, T = r.target;
+  const lib = LIBRARY.map(d => `<tr><td><b>${esc(d.doc)}</b><br><span class="hint">${esc(d.title)}</span></td><td class="pri ${d.priority}">${d.priority}</td>
+    <td>${esc(d.dept)}</td><td><span class="st ${d.status}">${{ loaded: "Loaded", partial: "Built-in, verify", awaiting: "Awaiting PDF" }[d.status]}</span>${d.edition ? `<br><span class="hint">${esc(d.edition)}</span>` : ""}</td>
+    <td>${esc(d.drives)}${d.rules ? `<br><span class="hint">${d.rules} parameters extracted</span>` : ""}</td></tr>`).join("");
+  const rows = rp22Rows(), [h, ...b] = rows;
+  const sc = b.map((row, i) => { const p = r.params[i];
+    return `<tr>${row.map((c, j) => `<td class="${j === 3 + T ? "tgt" : ""}${j === 9 ? ` s ${p.status} L${p.level}` : ""}">${esc(c)}</td>`).join("")}</tr>`; }).join("");
+  $("#stdView").innerHTML = `
+    <h3>Standards library</h3>
+    <div class="std-wrap"><table><thead><tr><th>Document</th><th>Priority</th><th>Department</th><th>Status</th><th>Drives in the specs engine</th></tr></thead><tbody>${lib}</tbody></table></div>
+    <p class="hint">To add a document: upload the PDF to Claude, which extracts its rules into <code>js/rules/&lt;id&gt;.js</code> with clause and page references. The licensed PDFs stay out of the repository.</p>
+    <h3>CEDIA/CTA-RP22 scorecard</h3>
+    <div class="lvl"><b>${r.level ? `Level ${r.level}` : "Below L1"}</b><span>Predicted room level (RSP + adjacent seat ${esc(r.adjacent.label)})<br>
+      Target Level ${T} · limited by ${r.limiting.map(n => `#${n}`).join(", ")}</span></div>
+    <div class="std-wrap"><table><thead><tr>${h.map((c, j) => `<th class="${j === 3 + T ? "tgt" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${sc}</tbody></table></div>
+    <h3>RP22 design guidance</h3>${table([["Check", "This design", "Recommendation", "Ref", "Status"], ...r.guide.map(g => [g.name, g.value, g.target, g.ref, g.status])], 4)}
+    <p class="hint">Prediction from geometry and datasheet values (inverse-square propagation, entered room gain). Parameters 16, 17 and 19–21 need off-axis data, the acoustics module or commissioning measurements. Source: CEDIA/CTA-RP22 v1.0 (Aug 2023), Appendix A.</p>`;
 }
 
 // ---------- tabs ----------
@@ -242,6 +289,7 @@ $("#dlPDF").onclick = () => pdfBlob && saveFile(`${slug()}-${project.project.dra
 $("#dlSLD").onclick = () => saveFile(`${slug()}-SLD.svg`, sldSvg);
 $("#dlDev").onclick = () => saveFile(`${slug()}-device-list.csv`, toCSV(deviceRows(design, project)));
 $("#dlChase").onclick = () => saveFile(`${slug()}-chasing-schedule.csv`, toCSV(chasingRows(design)));
+$("#dlRP22").onclick = () => saveFile(`${slug()}-RP22-scorecard.csv`, toCSV(rp22Rows()));
 $("#dlChecks").onclick = () => saveFile(`${slug()}-compliance.csv`, toCSV(checksRows(design)));
 $("#v3dOverview").onclick = () => viewer?.overview();
 $("#v3dSeat").onclick = () => viewer?.seatView();
@@ -252,9 +300,9 @@ $("#btnSave").onclick = () => saveFile(`${slug()}.cinema.json`, JSON.stringify(p
 $("#btnSample").onclick = () => { project = defaultProject(); vb = null; renderForm(); update(); toast("Sample media room loaded"); };
 $("#openFile").onchange = e => {
   const file = e.target.files[0]; if (!file) return;
-  file.text().then(t => { project = { ...defaultProject(), ...JSON.parse(t) }; vb = null; renderForm(); showLogo(); update(); toast(`Opened ${file.name}`); })
+  file.text().then(t => { project = withDefaults(JSON.parse(t)); vb = null; renderForm(); showLogo(); update(); toast(`Opened ${file.name}`); })
     .catch(err => toast(`Couldn't open: ${err.message}`));
 };
 
 renderForm(); showLogo(); update();
-const start = location.hash.slice(1); if (["cad", "pdf", "r3d", "sld", "rep"].includes(start)) selectTab(start);
+const start = location.hash.slice(1); if (["cad", "pdf", "r3d", "sld", "rep", "std"].includes(start)) selectTab(start);
