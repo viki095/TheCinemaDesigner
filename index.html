@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TheCinemaDesigner – AwiconTech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:,">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/jsm/"
+} }
+</script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/svg2pdf.umd.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img id="logoImg" alt="Awicon logo"><b>TheCinemaDesigner</b><span>by AwiconTech</span></div>
+  <div class="spacer"></div>
+  <div class="chips" id="chips"></div>
+  <button class="btn" id="btnSample">Load sample</button>
+  <label class="btn" style="flex-direction:row;color:var(--ink)">Open project<input type="file" id="openFile" accept=".json" hidden></label>
+  <button class="btn" id="btnSave">Save project</button>
+</header>
+<div class="app">
+  <aside id="form" aria-label="Room model and brief"></aside>
+  <main>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="cad" aria-selected="true">CAD layout</button>
+      <button class="tab" role="tab" data-tab="pdf">PDF layout</button>
+      <button class="tab" role="tab" data-tab="r3d">3D render / VR</button>
+      <button class="tab" role="tab" data-tab="sld">SLD</button>
+      <button class="tab" role="tab" data-tab="rep">Reports</button>
+    </div>
+    <div class="stage">
+      <section class="panel on" id="p-cad">
+        <div class="toolbar">
+          <button class="btn primary" id="dlDXF">Download DXF</button>
+          <button class="btn" id="dlSVG">Download SVG</button>
+          <button class="btn" id="fitCAD">Fit</button>
+          <span class="note">Plan with four fold-out wall elevations · scroll to zoom, drag to pan · mm</span>
+        </div>
+        <div class="view" id="cadView"></div>
+      </section>
+      <section class="panel" id="p-pdf">
+        <div class="toolbar">
+          <button class="btn primary" id="mkPDF">Generate A3 PDF</button>
+          <button class="btn" id="dlPDF" disabled>Download PDF</button>
+          <span class="note">Sheet 1 layout + title block · Sheet 2 design report · Sheet 3 SLD</span>
+        </div>
+        <iframe id="pdfFrame" title="PDF preview"></iframe>
+      </section>
+      <section class="panel" id="p-r3d">
+        <div class="toolbar">
+          <button class="btn" id="v3dOverview">Overview</button>
+          <button class="btn" id="v3dSeat">Seat view (MLP)</button>
+          <span id="vrslot"></span>
+          <button class="btn primary" id="dlGLB">Export GLB (Blender / Twinmotion)</button>
+          <button class="btn" id="dlPNG">Save render PNG</button>
+          <label class="check" style="font-size:13px"><input type="checkbox" id="showScan" checked> Show scan</label>
+        </div>
+        <div id="v3d"></div>
+      </section>
+      <section class="panel" id="p-sld">
+        <div class="toolbar">
+          <button class="btn primary" id="dlSLD">Download SLD (SVG for Visio)</button>
+          <span class="note">Visio: File › Open the SVG, or Insert › Pictures onto your D-Tools page</span>
+        </div>
+        <div class="scroll"><div class="sld" id="sldView"></div></div>
+      </section>
+      <section class="panel" id="p-rep">
+        <div class="toolbar">
+          <button class="btn primary" id="dlDev">Device list CSV (D-Tools)</button>
+          <button class="btn" id="dlChase">Chasing schedule CSV</button>
+          <button class="btn" id="dlChecks">Compliance CSV</button>
+        </div>
+        <div class="scroll" id="repView"></div>
+      </section>
+      <div class="err" id="err"></div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

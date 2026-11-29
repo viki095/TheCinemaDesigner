@@ -1,0 +1,67 @@
+/*
+VOICE: a working studio tool — calm, precise, dark like the room it designs.
+IDEA: the projection booth: controls on the left, the "screen" on the right shows the drawing.
+PICTURE: the live fold-out CAD sheet is the hero; everything else is a tab of the same design.
+COLOUR and TYPE: charcoal booth, teal for "pass/active", violet for the specs engine, red only for fails. DM Sans.
+LAYOUT: 380px control rail + full-height stage; stacks below 900px.
+*/
+:root{color-scheme:dark;--bg:#0e1014;--rail:#14171d;--panel:#1a1e26;--line:#2a2f3a;--ink:#e9ebef;--mute:#9aa2b1;--teal:#5dcaa5;--teal2:#1d9e75;--violet:#a59ff0;--warn:#f0b44c;--fail:#ef6a5f;--sheet:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:#0b0d11;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{height:30px;width:auto;display:none}
+.brand b{font-size:19px;letter-spacing:-.01em}
+.brand span{color:var(--mute);font-size:13px}
+.spacer{flex:1}
+.chips{display:flex;gap:6px}
+.chip{padding:3px 10px;border-radius:999px;font-size:12.5px;border:1px solid var(--line);white-space:nowrap}
+.chip.pass{color:var(--teal);border-color:#245a49}.chip.warn{color:var(--warn);border-color:#5a4720}.chip.fail{color:var(--fail);border-color:#5e2a26}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;min-height:36px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#44506a}.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.btn.primary{background:var(--teal2);border-color:var(--teal2);color:#04140f;font-weight:600}
+.app{display:grid;grid-template-columns:380px minmax(0,1fr);height:calc(100% - 57px)}
+aside{background:var(--rail);border-right:1px solid var(--line);overflow-y:auto;padding:8px 14px 40px}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:600;padding:8px 0;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--mute)}details[open] summary::after{content:"–"}
+summary small{color:var(--mute);font-weight:400;margin-left:auto;margin-right:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding-bottom:8px}
+.grid .full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute)}
+input,select{background:#0f1217;border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-size:15px;color:var(--ink);width:100%}
+input[type=color]{padding:2px;height:36px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal2)}
+label.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.item .x{grid-column:-2/-1;justify-self:end;background:none;border:0;color:var(--mute);cursor:pointer;font-size:13px}
+.hint{color:var(--mute);font-size:12.5px;margin:2px 0 8px}
+main{display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;gap:2px;padding:8px 14px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
+.stage{flex:1;overflow:hidden;position:relative}
+.panel{position:absolute;inset:0;display:none;flex-direction:column}
+.panel.on{display:flex}
+.toolbar{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.toolbar .note{color:var(--mute);font-size:12.5px}
+.view{flex:1;overflow:hidden;background:#d9dbe0;position:relative;cursor:grab}
+.view svg{width:100%;height:100%;display:block}
+.scroll{flex:1;overflow:auto;padding:16px 18px}
+#v3d{flex:1;position:relative;background:#0b0c10}
+#v3d canvas{display:block}
+#vrslot button{position:static!important;padding:7px 12px!important;border-radius:8px!important;font:inherit!important;background:var(--panel)!important;border:1px solid var(--line)!important;opacity:1!important;width:auto!important;left:auto!important;bottom:auto!important}
+table{border-collapse:collapse;width:100%;margin:6px 0 22px;font-size:13.5px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td.s{font-weight:700}td.PASS{color:var(--teal)}td.WARN{color:var(--warn)}td.FAIL{color:var(--fail)}td.INFO{color:var(--mute)}
+h3{margin:4px 0 6px;font-size:16px}
+.warns li{color:var(--warn);margin-bottom:4px}
+.sld{background:#fff;border-radius:8px;padding:10px;max-width:1400px}
+#pdfFrame{flex:1;border:0;background:#525659}
+.err{position:absolute;left:14px;right:14px;bottom:14px;background:#3a1715;border:1px solid #6b2a26;color:#ffd0cb;padding:10px 12px;border-radius:8px;display:none;z-index:5}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);padding:10px 14px;border-radius:9px;display:none;z-index:9}
+@media(max-width:900px){body{overflow:auto}.app{display:block;height:auto}aside{border-right:0;max-height:none}main{height:85vh}}
